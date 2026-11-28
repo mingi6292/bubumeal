@@ -33,13 +33,16 @@ private const val WEEKDAYS = "월화수목금토일"
 fun dayLabel(date: LocalDate): String =
     "${date.month.number}/${date.day} (${WEEKDAYS[date.dayOfWeek.isoDayNumber - 1]})"
 
-/** 예: `11월 16일 ~ 11월 22일`. 해가 바뀌는 주에만 연도를 붙인다. */
+/**
+ * 예: `11월 16일 ~ 11월 22일`. 해가 바뀌는 주에는 연도를 붙이되, 좁은 기기에서도 한 줄에 들어가도록
+ * 숫자형으로 짧게 쓴다. 예: `2026.12.28 ~ 2027.1.3`
+ */
 fun weekRangeLabel(week: Week): String {
-    val withYear = week.start.year != week.end.year
-    fun format(date: LocalDate): String {
-        val monthDay = "${date.month.number}월 ${date.day}일"
-        return if (withYear) "${date.year}년 $monthDay" else monthDay
+    if (week.start.year != week.end.year) {
+        fun format(date: LocalDate) = "${date.year}.${date.month.number}.${date.day}"
+        return "${format(week.start)} ~ ${format(week.end)}"
     }
+    fun format(date: LocalDate) = "${date.month.number}월 ${date.day}일"
     return "${format(week.start)} ~ ${format(week.end)}"
 }
 

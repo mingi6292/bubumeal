@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,10 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.mg.bubumeal.domain.MealCell
 import com.mg.bubumeal.domain.MealSlot
+import com.mg.bubumeal.domain.Week
 import com.mg.bubumeal.ui.AccessLostDialog
 import com.mg.bubumeal.ui.dayLabel
 import com.mg.bubumeal.ui.label
@@ -91,13 +94,22 @@ fun WeeklyScreen(
             )
         },
     ) { padding ->
-        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+        // BoxWithConstraints: 안쪽에서 이 영역의 폭과 높이(maxWidth/maxHeight)를 알 수 있는 Box.
+        BoxWithConstraints(modifier = Modifier.padding(padding).fillMaxSize()) {
             if (state.hasNoPlan) {
                 Text("식단표가 없어요.", modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp))
-                return@Column
+                return@BoxWithConstraints
             }
-            WeekHeader(state, onPreviousWeek, onNextWeek, onCurrentWeek)
-            DayCardList(state, onCellClick)
+            // 가로 화면은 높이가 낮아, 주 이동 영역을 위에 고정하면 카드가 보일 자리가 거의 남지 않는다.
+            // 그때는 목록의 첫 항목으로 넣어 카드와 함께 스크롤한다.
+            val headerInList = headerScrollsWithList(maxWidth, maxHeight)
+            val header = @Composable { modifier: Modifier ->
+                WeekHeader(state, onPreviousWeek, onNextWeek, onCurrentWeek, modifier)
+            }
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (!headerInList) header(Modifier.padding(horizontal = 16.dp))
+                DayCardList(state, headerInList, header, onCellClick)
+            }
         }
     }
 
@@ -116,20 +128,21 @@ fun WeeklyScreen(
     }
 }
 
-/** 목록 위에 고정되는 부분: 주 이동, 이번 주로, 로딩 막대, 빈 주 안내. */
+/** 주 이동 영역: 주 이동, 이번 주로, 로딩 막대, 빈 주 안내. 세로 화면에서는 목록 위에 고정되고, 가로 화면에서는 목록 첫 항목이 된다. */
 @Composable
 private fun WeekHeader(
     state: WeeklyUiState,
     onPreviousWeek: () -> Unit,
     onNextWeek: () -> Unit,
     onCurrentWeek: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            WeekArrow("‹", onPreviousWeek)
+            WeekArrow(ChevronLeft, "지난 주", onPreviousWeek)
             Text(
                 weekRangeLabel(state.week),
                 modifier = Modifier.weight(1f),
@@ -137,7 +150,7 @@ private fun WeekHeader(
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
             )
-            WeekArrow("›", onNextWeek)
+            WeekArrow(ChevronRight, "다음 주", onNextWeek)
         }
         if (!state.isCurrentWeek) {
             OutlinedButton(
@@ -163,47 +176,67 @@ private fun WeekHeader(
 }
 
 @Composable
-private fun WeekArrow(symbol: String, onClick: () -> Unit) {
+private fun WeekArrow(icon: ImageVector, description: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
-        Text(symbol, fontSize = 24.sp, color = MaterialTheme.colorScheme.primary)
+        Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
 @Composable
-private fun DayCardList(state: WeeklyUiState, onCellClick: (MealCell) -> Unit) {
-    val listState = rememberLazyListState()
+private fun DayCardList(
+    state: WeeklyUiState,
+    headerInList: Boolean,
+    header: @Composable (Modifier) -> Unit,
+    onCellClick: (MealCell) -> Unit,
+) {
+    // 처음부터 오늘 카드 위치로 목록을 만든다. 월요일을 먼저 그렸다가 옮기면 한 프레임 동안 월요일이 보인다.
+    // (이 값은 목록 상태를 처음 만들 때만 쓰이고, 회전 뒤에는 저장해 둔 위치가 쓰인다.)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = todayListIndex(state.week, state.today))
+    // 목록을 처음 만든 주. 이 주의 오늘 위치에서 이미 시작했으니, 식단표가 늦게 와도 다시 스크롤하지 않는다.
+    val startWeek = rememberSaveable { state.week.start.toString() }
     // 마지막으로 스크롤한 기준(식단표 id + 주). 회전하거나 다른 화면에서 돌아와도 남아 있어서,
     // 같은 식단표의 같은 주를 다시 그릴 때는 보던 자리를 그대로 둔다.
     var scrolledKey by rememberSaveable { mutableStateOf<String?>(null) }
     val key = weeklyScrollKey(state.plan, state.week)
     LaunchedEffect(key) {
-        if (key != null && key != scrolledKey) {
-            listState.scrollToItem(todayCardIndex(state.week, state.today))
-            scrolledKey = key
+        if (shouldScrollToToday(key, scrolledKey, state.week, Week(LocalDate.parse(startWeek)))) {
+            listState.scrollToItem(todayListIndex(state.week, state.today))
         }
+        if (key != null) scrolledKey = key
     }
 
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        // 카드 사이 간격은 카드마다 아래 여백(10dp)으로 준다. 세로 화면에서 높이 0인 0번 항목 뒤에도
+        // 간격이 생기지 않게 하려고 spacedBy를 쓰지 않는다.
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
     ) {
+        // 0번은 늘 주 이동 영역 자리다. 세로 화면에서는 비워 두어(높이 0) 방향이 바뀌어도 카드 번호가 그대로다.
+        item(key = "header") {
+            if (headerInList) header(Modifier.padding(bottom = 4.dp))
+        }
         items(state.week.days, key = { it.toString() }) { date ->
-            DayCard(date, isToday = date == state.today, state, onCellClick)
+            DayCard(date, isToday = date == state.today, state, onCellClick, Modifier.padding(bottom = 10.dp))
         }
     }
 }
 
 @Composable
-private fun DayCard(date: LocalDate, isToday: Boolean, state: WeeklyUiState, onCellClick: (MealCell) -> Unit) {
+private fun DayCard(
+    date: LocalDate,
+    isToday: Boolean,
+    state: WeeklyUiState,
+    onCellClick: (MealCell) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = MaterialTheme.shapes.large,
         color = colors.surfaceContainerLowest,
         border = if (isToday) BorderStroke(2.dp, colors.primary) else BorderStroke(1.dp, colors.outlineVariant),
         shadowElevation = if (isToday) 4.dp else 0.dp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp)) {
             Row(

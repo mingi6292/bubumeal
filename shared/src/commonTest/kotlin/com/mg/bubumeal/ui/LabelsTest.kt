@@ -44,7 +44,8 @@ class LabelsTest {
 
     @Test
     fun weekRange_acrossYears_showsYears() =
-        assertEquals("2026년 12월 28일 ~ 2027년 1월 3일", weekRangeLabel(Week(LocalDate(2026, 12, 28))))
+        // 연도가 붙으면 길어져 좁은 기기에서 두 줄이 되므로 숫자형으로 짧게 쓴다.
+        assertEquals("2026.12.28 ~ 2027.1.3",weekRangeLabel(Week(LocalDate(2026, 12, 28))))
 
     @Test
     fun mealCellTitle() =
