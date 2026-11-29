@@ -1,6 +1,7 @@
 package com.mg.bubumeal.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -47,5 +48,20 @@ class ThemeTest {
             t.labelLarge, t.labelMedium, t.labelSmall,
         ).forEach { assertEquals(family, it.fontFamily) }
         assertEquals(Typography().bodyLarge.fontSize, t.bodyLarge.fontSize)
+    }
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Test
+    fun withFontFamily_appliesToEmphasizedStyles() {
+        val family = FontFamily.Serif
+        val t = Typography().withFontFamily(family)
+        listOf(
+            t.displayLargeEmphasized, t.displayMediumEmphasized, t.displaySmallEmphasized,
+            t.headlineLargeEmphasized, t.headlineMediumEmphasized, t.headlineSmallEmphasized,
+            t.titleLargeEmphasized, t.titleMediumEmphasized, t.titleSmallEmphasized,
+            t.bodyLargeEmphasized, t.bodyMediumEmphasized, t.bodySmallEmphasized,
+            t.labelLargeEmphasized, t.labelMediumEmphasized, t.labelSmallEmphasized,
+        ).forEach { assertEquals(family, it.fontFamily) }
+        assertEquals(Typography().titleLargeEmphasized.fontWeight, t.titleLargeEmphasized.fontWeight)
     }
 }
