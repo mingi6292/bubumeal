@@ -64,6 +64,17 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
+        // 화면을 JVM에서 그려 누르는 UI 테스트. Robolectric이 Android 프레임워크를 흉내 낸다.
+        getByName("androidHostTest").dependencies {
+            implementation(libs.junit)
+            implementation(libs.androidx.testExt.junit)
+            implementation(libs.robolectric)
+            implementation(libs.compose.uiTest.junit4)
+            // ui-test-junit4가 끌어오는 Espresso 3.5.0은 SDK 37에서 없어진 API를 불러 실패한다.
+            implementation(libs.androidx.espresso.core)
+            // createComposeRule이 띄우는 빈 ComponentActivity를 테스트 매니페스트에 넣는다.
+            implementation(libs.compose.uiTest.manifest)
+        }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
         }
