@@ -11,9 +11,13 @@ data class MealCell(val date: LocalDate, val slot: MealSlot)
  */
 data class WeeklyMeals(val week: Week, val menus: Map<MealCell, String> = emptyMap()) {
 
-    /** 21칸. 날짜 순서, 같은 날 안에서는 [MealSlot] 순서. */
-    val cells: List<MealCell>
-        get() = week.days.flatMap { date -> MealSlot.entries.map { MealCell(date, it) } }
+    /**
+     * 21칸. 날짜 순서, 같은 날 안에서는 [MealSlot] 순서.
+     * 처음 읽을 때 한 번만 만든다. 끼니를 고칠 때마다 [copy]로 새 객체가 생기므로, 읽지 않으면 만들지 않는다.
+     */
+    val cells: List<MealCell> by lazy {
+        week.days.flatMap { date -> MealSlot.entries.map { MealCell(date, it) } }
+    }
 
     fun menuOf(cell: MealCell): String? = menus[cell]
 

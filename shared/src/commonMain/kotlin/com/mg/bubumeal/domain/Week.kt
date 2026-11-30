@@ -18,7 +18,8 @@ data class Week(val start: LocalDate) {
 
     val end: LocalDate get() = start.plus(6, DateTimeUnit.DAY)
 
-    val days: List<LocalDate> get() = (0..6).map { start.plus(it, DateTimeUnit.DAY) }
+    /** 월~일 7일. 화면이 다시 그려질 때마다 읽으므로 만들 때 한 번만 계산해 둔다(equals에는 들어가지 않는다). */
+    val days: List<LocalDate> = (0..6).map { start.plus(it, DateTimeUnit.DAY) }
 
     fun previous(): Week = Week(start.minus(1, DateTimeUnit.WEEK))
 
