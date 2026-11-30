@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class WeeklyMealsTest {
@@ -26,6 +27,13 @@ class WeeklyMealsTest {
         assertEquals(MealCell(LocalDate(2026, 11, 16), MealSlot.BREAKFAST), cells.first())
         assertEquals(MealCell(LocalDate(2026, 11, 16), MealSlot.LUNCH), cells[1])
         assertEquals(MealCell(LocalDate(2026, 11, 22), MealSlot.DINNER), cells.last())
+    }
+
+    // 읽을 때마다 21칸을 새로 만들지 않는다 (이슈 #5).
+    @Test
+    fun cells_isComputedOnce() {
+        val meals = WeeklyMeals(week)
+        assertSame(meals.cells, meals.cells)
     }
 
     @Test
